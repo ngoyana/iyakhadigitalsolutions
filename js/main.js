@@ -1,12 +1,12 @@
-
 'use strict';
 
 /* =========================================================
    iYakha Digital Solutions
    Main JavaScript
-   Version: 2.0
+   Version: 2.1
    Purpose: Website interactions, animations and enquiries
 ========================================================= */
+
 
 /* =========================================================
    1. CONFIGURATION
@@ -37,6 +37,8 @@ const CONFIG = {
     ],
 
     invalidName: 'Please enter your first name.',
+
+    invalidLastName: 'Please enter your last name.',
 
     invalidEmail: 'Please enter a valid email address.',
 
@@ -182,6 +184,9 @@ function initialiseEmailJS() {
     window.emailjs.init({
       publicKey: CONFIG.emailJS.publicKey
     });
+
+    console.log('EmailJS initialised successfully.');
+
   } catch (error) {
     console.error('EmailJS initialisation failed:', error);
   }
@@ -197,6 +202,7 @@ function initialiseServiceSelection() {
 
   elements.serviceChips.forEach(chip => {
     chip.addEventListener('click', () => {
+
       elements.serviceChips.forEach(item => {
         item.classList.remove('on');
         item.setAttribute('aria-pressed', 'false');
@@ -206,6 +212,11 @@ function initialiseServiceSelection() {
       chip.setAttribute('aria-pressed', 'true');
 
       state.selectedService = chip.dataset.service;
+
+      console.log(
+        'Selected service:',
+        state.selectedService
+      );
     });
   });
 }
@@ -256,6 +267,7 @@ function closeModal() {
 
 
 function resetFormState() {
+
   if (elements.formContent) {
     elements.formContent.hidden = false;
   }
@@ -273,16 +285,23 @@ function resetFormState() {
     elements.submitButton.classList.remove('busy');
   }
 
+  elements.form?.reset();
+
   state.submitting = false;
 
   state.selectedService = CONFIG.defaultService;
 
   elements.serviceChips.forEach(chip => {
+
     const selected =
       chip.dataset.service === CONFIG.defaultService;
 
     chip.classList.toggle('on', selected);
-    chip.setAttribute('aria-pressed', String(selected));
+
+    chip.setAttribute(
+      'aria-pressed',
+      String(selected)
+    );
   });
 }
 
@@ -294,16 +313,19 @@ function getFocusableModalElements() {
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     elements.modal
   ).filter(element => {
+
     return (
       !element.hidden &&
       element.getAttribute('aria-hidden') !== 'true' &&
       element.getClientRects().length > 0
     );
+
   });
 }
 
 
 function handleModalKeyboard(event) {
+
   if (!state.modalOpen) return;
 
   if (event.key === 'Escape') {
@@ -322,41 +344,62 @@ function handleModalKeyboard(event) {
   const last = focusable[focusable.length - 1];
 
   if (event.shiftKey && document.activeElement === first) {
+
     event.preventDefault();
     last.focus();
+
   } else if (
     !event.shiftKey &&
     document.activeElement === last
   ) {
+
     event.preventDefault();
     first.focus();
+
   }
 }
 
 
 function initialiseModal() {
+
   if (!elements.modal) return;
 
   elements.modal.setAttribute('aria-hidden', 'true');
 
   $$('[data-q]').forEach(trigger => {
+
     trigger.addEventListener('click', event => {
+
       event.preventDefault();
+
       openModal(trigger);
+
     });
+
   });
 
-  elements.modalClose?.addEventListener('click', closeModal);
+  elements.modalClose?.addEventListener(
+    'click',
+    closeModal
+  );
 
-  elements.modalDone?.addEventListener('click', closeModal);
+  elements.modalDone?.addEventListener(
+    'click',
+    closeModal
+  );
 
   elements.modal.addEventListener('click', event => {
+
     if (event.target === elements.modal) {
       closeModal();
     }
+
   });
 
-  document.addEventListener('keydown', handleModalKeyboard);
+  document.addEventListener(
+    'keydown',
+    handleModalKeyboard
+  );
 }
 
 
@@ -370,27 +413,46 @@ function getFormValue(element) {
 
 
 function displayFormError(message) {
+
   if (elements.formError) {
     elements.formError.textContent = message;
   }
+
 }
 
 
 function validateQuoteForm() {
+
   const firstName = getFormValue(elements.firstName);
+  const lastName = getFormValue(elements.lastName);
   const email = getFormValue(elements.email);
 
   if (!firstName) {
+
     displayFormError(CONFIG.messages.invalidName);
+
     elements.firstName?.focus();
+
+    return false;
+  }
+
+  if (!lastName) {
+
+    displayFormError(CONFIG.messages.invalidLastName);
+
+    elements.lastName?.focus();
+
     return false;
   }
 
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (!emailPattern.test(email)) {
+
     displayFormError(CONFIG.messages.invalidEmail);
+
     elements.email?.focus();
+
     return false;
   }
 
@@ -401,6 +463,7 @@ function validateQuoteForm() {
 
 
 function setSubmittingStatus(isSubmitting) {
+
   state.submitting = isSubmitting;
 
   if (!elements.submitButton) return;
@@ -411,21 +474,42 @@ function setSubmittingStatus(isSubmitting) {
     'busy',
     isSubmitting
   );
+
+  const buttonText = $('span', elements.submitButton);
+
+  if (buttonText) {
+
+    buttonText.textContent = isSubmitting
+      ? 'Sending request...'
+      : 'Submit request';
+
+  }
 }
 
 
 /* =========================================================
    9. BUILD EMAIL PARAMETERS
+   UPDATED: FIRST NAME, LAST NAME AND SERVICES
 ========================================================= */
 
 function buildEmailParameters() {
-  return {
-    from_name: (
-      getFormValue(elements.firstName) +
-      ' ' +
-      getFormValue(elements.lastName)
-    ).trim(),
 
+  const firstName = getFormValue(elements.firstName);
+
+  const lastName = getFormValue(elements.lastName);
+
+  const selectedService = state.selectedService;
+
+  return {
+
+    // CUSTOMER NAME
+    first_name: firstName,
+
+    last_name: lastName,
+
+    from_name: `${firstName} ${lastName}`.trim(),
+
+    // CUSTOMER CONTACT DETAILS
     from_email: getFormValue(elements.email),
 
     phone:
@@ -436,26 +520,34 @@ function buildEmailParameters() {
       getFormValue(elements.company) ||
       'Not provided',
 
-    service: state.selectedService,
+    // REQUESTED SERVICE
+    service: selectedService,
 
+    services: selectedService,
+
+    // PROJECT DETAILS
     budget:
-      elements.budget?.value ||
+      getFormValue(elements.budget) ||
       'Not specified',
 
     message:
       getFormValue(elements.message) ||
       'No additional details',
 
+    // EMAIL RECIPIENT
     to_email: CONFIG.emailJS.recipient
+
   };
 }
 
 
 /* =========================================================
    10. SUBMIT PROJECT ENQUIRY
+   UPDATED: EMAILJS ERROR HANDLING AND DEBUGGING
 ========================================================= */
 
 async function submitProjectRequest(event) {
+
   event.preventDefault();
 
   if (state.submitting) return;
@@ -463,7 +555,11 @@ async function submitProjectRequest(event) {
   if (!validateQuoteForm()) return;
 
   if (!window.emailjs) {
+
+    console.error('EmailJS SDK is not loaded.');
+
     displayFormError(CONFIG.messages.emailError);
+
     return;
   }
 
@@ -471,11 +567,27 @@ async function submitProjectRequest(event) {
 
   const parameters = buildEmailParameters();
 
+  // DEBUGGING
+  console.log(
+    'iYakha enquiry parameters:',
+    parameters
+  );
+
   try {
-    await window.emailjs.send(
+
+    const response = await window.emailjs.send(
+
       CONFIG.emailJS.serviceID,
+
       CONFIG.emailJS.templateID,
+
       parameters
+
+    );
+
+    console.log(
+      'EmailJS successfully sent:',
+      response
     );
 
     if (elements.formContent) {
@@ -483,34 +595,46 @@ async function submitProjectRequest(event) {
     }
 
     if (elements.successContent) {
+
       elements.successContent.hidden = false;
 
       const heading = $('h2', elements.successContent);
 
       if (heading) {
+
         heading.setAttribute('tabindex', '-1');
+
         heading.focus();
+
       }
     }
 
     elements.form?.reset();
 
   } catch (error) {
-    console.error('EmailJS submission failed:', error);
+
+    console.error(
+      'EmailJS submission failed:',
+      error
+    );
 
     displayFormError(CONFIG.messages.emailError);
 
   } finally {
+
     setSubmittingStatus(false);
+
   }
 }
 
 
 function initialiseQuoteForm() {
+
   elements.form?.addEventListener(
     'submit',
     submitProjectRequest
   );
+
 }
 
 
@@ -519,9 +643,11 @@ function initialiseQuoteForm() {
 ========================================================= */
 
 function initialiseScrollReveal() {
+
   if (!elements.revealElements.length) return;
 
   if (!('IntersectionObserver' in window)) {
+
     elements.revealElements.forEach(element => {
       element.classList.add('in');
     });
@@ -530,23 +656,31 @@ function initialiseScrollReveal() {
   }
 
   const observer = new IntersectionObserver(
+
     entries => {
+
       entries.forEach(entry => {
+
         if (!entry.isIntersecting) return;
 
         entry.target.classList.add('in');
 
         observer.unobserve(entry.target);
+
       });
+
     },
+
     {
       threshold: CONFIG.animation.revealThreshold
     }
+
   );
 
   elements.revealElements.forEach(element => {
     observer.observe(element);
   });
+
 }
 
 
@@ -555,35 +689,49 @@ function initialiseScrollReveal() {
 ========================================================= */
 
 function initialiseBackgroundVideo() {
+
   const video = elements.video;
 
   if (!video) return;
 
   video.muted = true;
+
   video.loop = true;
+
   video.controls = false;
+
   video.playsInline = true;
 
   video.addEventListener('ended', () => {
+
     video.currentTime = 0;
+
     playBackgroundVideo();
+
   });
 
   video.addEventListener('canplay', () => {
+
     if (!document.hidden) {
       playBackgroundVideo();
     }
+
   });
 
   document.addEventListener('visibilitychange', () => {
+
     if (document.hidden) {
+
       video.pause();
+
     } else {
+
       playBackgroundVideo();
+
     }
+
   });
 
-  // Retry autoplay after a real user interaction if necessary.
   state.videoRetryHandler = () => {
     playBackgroundVideo();
   };
@@ -592,7 +740,9 @@ function initialiseBackgroundVideo() {
     'pointerdown',
     'keydown',
     'touchstart'
+
   ].forEach(eventName => {
+
     document.addEventListener(
       eventName,
       state.videoRetryHandler,
@@ -601,13 +751,16 @@ function initialiseBackgroundVideo() {
         passive: true
       }
     );
+
   });
 
   playBackgroundVideo();
+
 }
 
 
 function playBackgroundVideo() {
+
   const video = elements.video;
 
   if (!video || document.hidden) return;
@@ -615,28 +768,41 @@ function playBackgroundVideo() {
   const playback = video.play();
 
   if (playback && typeof playback.then === 'function') {
+
     playback
+
       .then(() => {
+
         if (state.videoRetryHandler) {
+
           [
             'pointerdown',
             'keydown',
             'touchstart'
+
           ].forEach(eventName => {
+
             document.removeEventListener(
               eventName,
               state.videoRetryHandler
             );
+
           });
 
           state.videoRetryHandler = null;
+
         }
+
       })
+
       .catch(() => {
-        // Autoplay may be restricted by the browser.
-        // The video will retry after a user interaction.
+
+        // Browser autoplay restrictions are handled here.
+
       });
+
   }
+
 }
 
 
@@ -645,15 +811,20 @@ function playBackgroundVideo() {
 ========================================================= */
 
 function initialiseLoadingScreen() {
+
   const intro = elements.intro;
 
   if (!intro) {
+
     document.body.classList.add('ready');
+
     return;
   }
 
   const percentage = elements.percentage;
+
   const progressLine = elements.progressLine;
+
   const loadingStatus = elements.loadingStatus;
 
   const messages = CONFIG.messages.loading;
@@ -665,7 +836,9 @@ function initialiseLoadingScreen() {
   const startTime = performance.now();
 
   let ready = false;
+
   let finished = false;
+
   let progress = 0;
 
   const fontReady = document.fonts
@@ -673,10 +846,13 @@ function initialiseLoadingScreen() {
     : Promise.resolve();
 
   const videoReady = new Promise(resolve => {
+
     const video = elements.video;
 
     if (!video || video.readyState >= 3) {
+
       resolve();
+
       return;
     }
 
@@ -685,8 +861,11 @@ function initialiseLoadingScreen() {
     video.addEventListener(
       'canplay',
       () => {
+
         window.clearTimeout(timeout);
+
         resolve();
+
       },
       { once: true }
     );
@@ -694,18 +873,25 @@ function initialiseLoadingScreen() {
     video.addEventListener(
       'error',
       () => {
+
         window.clearTimeout(timeout);
+
         resolve();
+
       },
       { once: true }
     );
+
   });
 
   Promise.all([fontReady, videoReady]).then(() => {
+
     ready = true;
+
   });
 
   function finishIntro() {
+
     if (finished) return;
 
     finished = true;
@@ -727,22 +913,31 @@ function initialiseLoadingScreen() {
     state.introFinished = true;
 
     window.setTimeout(() => {
+
       document.body.classList.add('ready');
+
     }, isReducedMotion() ? 0 : 450);
 
     window.setTimeout(() => {
+
       intro.remove();
+
     }, isReducedMotion() ? 0 : 1400);
+
   }
 
   function animateLoading() {
+
     if (finished) return;
 
     const elapsed = performance.now() - startTime;
 
     const target = Math.min(
+
       (elapsed / Math.max(minimumDuration, 1)) * 100,
+
       100
+
     );
 
     const cappedTarget = ready
@@ -752,38 +947,55 @@ function initialiseLoadingScreen() {
     progress += (cappedTarget - progress) * 0.1;
 
     if (percentage) {
+
       percentage.textContent = String(
+
         Math.min(99, Math.round(progress))
+
       ).padStart(3, '0');
+
     }
 
     if (progressLine) {
+
       progressLine.style.transform =
         `scaleX(${progress / 100})`;
+
     }
 
     if (loadingStatus) {
+
       const messageIndex = Math.min(
+
         3,
+
         Math.floor(progress / 26)
+
       );
 
       loadingStatus.textContent = messages[messageIndex];
+
     }
 
     if (
+
       ready &&
       elapsed >= minimumDuration &&
       progress > 98.5
+
     ) {
+
       finishIntro();
+
       return;
     }
 
     requestAnimationFrame(animateLoading);
+
   }
 
   requestAnimationFrame(animateLoading);
+
 }
 
 
@@ -792,6 +1004,7 @@ function initialiseLoadingScreen() {
 ========================================================= */
 
 function initialiseCursor() {
+
   if (!prefersFinePointer || isReducedMotion()) {
     return;
   }
@@ -801,12 +1014,15 @@ function initialiseCursor() {
   }
 
   let mouseX = 0;
+
   let mouseY = 0;
 
   function updateCursor() {
+
     state.cursorScheduled = false;
 
     if (elements.spotlight) {
+
       elements.spotlight.style.setProperty(
         '--x',
         `${mouseX}px`
@@ -816,33 +1032,51 @@ function initialiseCursor() {
         '--y',
         `${mouseY}px`
       );
+
     }
 
     if (elements.cursorRing) {
+
       elements.cursorRing.style.left = `${mouseX}px`;
+
       elements.cursorRing.style.top = `${mouseY}px`;
+
     }
+
   }
 
   document.addEventListener('mousemove', event => {
+
     mouseX = event.clientX;
+
     mouseY = event.clientY;
 
     if (!state.cursorScheduled) {
+
       state.cursorScheduled = true;
+
       requestAnimationFrame(updateCursor);
+
     }
+
   });
 
   $$('a, button, .row').forEach(element => {
+
     element.addEventListener('mouseenter', () => {
+
       elements.cursorRing?.classList.add('hot');
+
     });
 
     element.addEventListener('mouseleave', () => {
+
       elements.cursorRing?.classList.remove('hot');
+
     });
+
   });
+
 }
 
 
@@ -851,6 +1085,7 @@ function initialiseCursor() {
 ========================================================= */
 
 function initialiseNavigationDots() {
+
   const container = elements.navigationDots;
 
   if (!container || !elements.sections.length) return;
@@ -858,16 +1093,20 @@ function initialiseNavigationDots() {
   container.replaceChildren();
 
   elements.sections.forEach(section => {
+
     const dot = document.createElement('a');
 
     dot.href = `#${section.id}`;
+
     dot.setAttribute(
       'aria-label',
       `Navigate to ${section.id} section`
     );
 
     container.appendChild(dot);
+
   });
+
 }
 
 
@@ -876,10 +1115,13 @@ function initialiseNavigationDots() {
 ========================================================= */
 
 function initialiseButtonInteractions() {
+
   if (!prefersFinePointer || isReducedMotion()) return;
 
   elements.buttons.forEach(button => {
+
     button.addEventListener('mousemove', event => {
+
       const rect = button.getBoundingClientRect();
 
       const x =
@@ -889,12 +1131,17 @@ function initialiseButtonInteractions() {
         (event.clientY - rect.top - rect.height / 2) * 0.3;
 
       button.style.transform = `translate(${x}px, ${y}px)`;
+
     });
 
     button.addEventListener('mouseleave', () => {
+
       button.style.transform = '';
+
     });
+
   });
+
 }
 
 
@@ -903,72 +1150,97 @@ function initialiseButtonInteractions() {
 ========================================================= */
 
 function updateScrollEffects() {
+
   state.scrollScheduled = false;
 
   const scrollMaximum =
     document.documentElement.scrollHeight - window.innerHeight;
 
   const progress = scrollMaximum > 0
+
     ? Math.min(
         Math.max(window.scrollY / scrollMaximum, 0),
         1
       )
+
     : 0;
 
   if (elements.progressBar) {
+
     elements.progressBar.style.width =
       `${progress * 100}%`;
+
   }
 
   if (elements.scrollCue) {
+
     elements.scrollCue.style.opacity =
       String(Math.max(0, 1 - progress * 16));
+
   }
 
   let activeIndex = 0;
 
   elements.sections.forEach((section, index) => {
+
     if (
+
       window.scrollY + window.innerHeight * 0.5 >=
       section.offsetTop
+
     ) {
+
       activeIndex = index;
+
     }
+
   });
 
   const dots = $$('#dots a');
 
   dots.forEach((dot, index) => {
+
     const active = index === activeIndex;
 
     dot.classList.toggle('on', active);
 
     if (active) {
+
       dot.setAttribute('aria-current', 'location');
+
     } else {
+
       dot.removeAttribute('aria-current');
+
     }
+
   });
 
   if (
     elements.video &&
     !isReducedMotion()
   ) {
+
     elements.video.style.transform =
       `scale(${1 + progress * CONFIG.animation.videoScale})`;
+
   }
+
 }
 
 
 function initialiseScrollEffects() {
+
   window.addEventListener(
     'scroll',
     () => {
+
       if (state.scrollScheduled) return;
 
       state.scrollScheduled = true;
 
       requestAnimationFrame(updateScrollEffects);
+
     },
     { passive: true }
   );
@@ -980,6 +1252,7 @@ function initialiseScrollEffects() {
   );
 
   updateScrollEffects();
+
 }
 
 
@@ -988,14 +1261,19 @@ function initialiseScrollEffects() {
 ========================================================= */
 
 function initialiseFooterYear() {
+
   const year = $('#current-year');
 
   if (year) {
+
     year.textContent = new Date().getFullYear();
+
   }
+
 }
 
 
 /* =========================================================
    END OF iYAKHA MAIN JAVASCRIPT
 ========================================================= */
+
